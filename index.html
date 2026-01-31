@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChatAz</title>
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --sky-blue: #87CEEB;
+            --sky-blue-strong: #4ca9e5;
+            --glass: rgba(255, 255, 255, 0.25);
+            --glass-strong: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --text-dark: #1e3a5f;
+            --group-color: #ff9f43;
+            --channel-color: #10ac84;
+            --user-color: #54a0ff;
+            --online-color: #2ecc71;
+            --offline-color: #95a5a6;
+            --fancy-badge: linear-gradient(135deg, #ff9ff3, #54a0ff);
+            --bg-1: #a1c4fd;
+            --bg-2: #c2e9fb;
+            --bg-3: #e0f2fe;
+            --bg-4: #87CEEB;
+            --bubble-sent: #ffffff;
+            --bubble-recv: #87CEEB;
+            --bubble-sent-text: #1e3a5f;
+            --bubble-recv-text: #ffffff;
+        }
+        :root[data-theme="dark"] {
+            --glass: rgba(20, 30, 50, 0.5);
+            --glass-strong: rgba(24, 32, 48, 0.9);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-dark: #e8f0ff;
+            --bg-1: #0f172a;
+            --bg-2: #111827;
+            --bg-3: #0b1220;
+            --bg-4: #1e293b;
+            --bubble-sent: #1f2a44;
+            --bubble-recv: #2563eb;
+            --bubble-sent-text: #e5e7eb;
+            --bubble-recv-text: #ffffff;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body {
+            background: linear-gradient(-45deg, var(--bg-1), var(--bg-2), var(--bg-3), var(--bg-4));
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            height: 100vh; overflow: hidden;
+            display: flex; flex-direction: column;
+            color: var(--text-dark);
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        input, textarea, select {
+            width: 100%; padding: 12px 15px; border-radius: 15px; border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.4); margin-bottom: 15px; outline: none; color: var(--text-dark);
+        }
+        button.primary-btn {
+            width: 100%; padding: 12px; border: none; border-radius: 15px; background: var(--sky-blue);
+            color: white; cursor: pointer; font-weight: bold; margin-bottom: 10px; transition: 0.2s;
+        }
+        button.primary-btn:hover { filter: brightness(0.95); }
+        header {
+            width: 100%; padding: 16px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 10; gap: 10px;
+        }
+        .btn-glass {
+            background: var(--glass); backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border); border-radius: 15px;
+            cursor: pointer; padding: 10px 12px; color: var(--text-dark);
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .side-menu {
+            position: fixed; top: 0; right: -100%; width: 320px; max-width: 90%; height: 100%;
+            background: rgba(255, 255, 255, 0.5); backdrop-filter: blur(30px);
+            border-left: 1px solid var(--glass-border); z-index: 1000;
+            transition: 0.6s cubic-bezier(0.16, 1, 0.3, 1); padding: 20px;
+            display: flex; flex-direction: column; color: var(--text-dark);
+        }
+        .side-menu.active { right: 0; }
+        .fab-inside-sidebar {
+            margin-top: auto; width: 50px; height: 50px; background: var(--sky-blue); color: white;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 28px;
+            cursor: pointer; align-self: center; border: none; margin-bottom: 80px;
+        }
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(20px);
+            z-index: 2000; display: flex; justify-content: center; align-items: center;
+            opacity: 0; visibility: hidden; transition: 0.4s;
+        }
+        .modal.open { opacity: 1; visibility: visible; }
+        .modal-content {
+            width: 90%; max-width: 480px;
+            background: var(--glass-strong); padding: 30px; border-radius: 30px;
+            border: 1px solid var(--glass-border); position: relative; color: var(--text-dark);
+        }
+        .close-modal { position: absolute; top: 20px; left: 20px; cursor: pointer; font-size: 20px; }
+        .chat-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px; background: var(--glass);
+            border-radius: 15px; margin-bottom: 10px; cursor: pointer;
+            position: relative; border: 1px solid var(--glass-border);
+        }
+        .chat-item.highlight { outline: 2px solid var(--sky-blue); }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid white; position: absolute; bottom: 12px; right: 54px; }
+        .pin-dot { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .type-label { font-size: 10px; padding: 2px 8px; border-radius: 10px; color: white; margin-right: auto; display: inline-flex; align-items: center; gap: 4px; }
+        .label-user { background: var(--user-color); }
+        .label-group { background: var(--group-color); }
+        .label-channel { background: var(--channel-color); }
+        .fancy-badge { padding: 3px 10px; border-radius: 999px; background: var(--fancy-badge); color: #fff; font-size: 11px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); display: inline-flex; align-items: center; gap: 4px; }
+        .chat-container { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; padding-bottom: 220px; }
+        .bubble { max-width: 75%; padding: 12px 14px; border-radius: 18px; font-size: 14px; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,0.08); word-break: break-word; }
+        .bubble.sent { align-self: flex-start; background: var(--bubble-sent); color: var(--bubble-sent-text); border-bottom-right-radius: 4px; }
+        .bubble.received { align-self: flex-end; background: var(--bubble-recv); color: var(--bubble-recv-text); border-bottom-left-radius: 4px; }
+        .bubble .meta { font-size: 11px; opacity: 0.75; margin-top: 6px; display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+        .bubble .tick { color: #1e90ff; font-size: 13px; }
+        .bubble .content img { max-width: 220px; border-radius: 12px; display: block; }
+        .bubble .content video { max-width: 240px; border-radius: 12px; }
+        .bubble .poll-option { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,0.15); border: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .bubble .poll-option span { font-size: 13px; }
+        .bubble .poll-option .votes { font-size: 12px; opacity: 0.8; }
+        .floating-nav {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 420px; height: 72px;
+            background: rgba(255, 255, 255, 0.3); backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border); border-radius: 36px;
+            display: flex; justify-content: space-around; align-items: center;
+            z-index: 999; color: var(--text-dark);
+        }
+        .nav-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; opacity: 0.7; gap: 3px; font-size: 13px; }
+        .nav-item.active { opacity: 1; color: var(--text-dark); }
+        .input-bar {
+            position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 420px; display: flex; align-items: center; gap: 8px; z-index: 100;
+        }
+        .input-bar .action-btn {
+            width: 42px; height: 50px; border-radius: 14px; border: 1px solid var(--glass-border);
+            background: var(--glass); color: var(--text-dark); cursor: pointer; position: relative;
+        }
+        .attach-menu {
+            position: absolute; bottom: 58px; inset-inline-end: 0; background: var(--glass-strong);
+            border: 1px solid var(--glass-border); border-radius: 14px; padding: 8px; display: none;
+            flex-direction: column; gap: 6px; min-width: 160px; z-index: 1500;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+        .attach-menu.open { display: flex; }
+        .attach-menu button { width: 100%; border: none; background: transparent; padding: 8px 10px; border-radius: 10px; cursor: pointer; text-align: start; }
+        .attach-menu button:hover { background: rgba(0,0,0,0.05); }
+        .sticker-tray { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .sticker { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(255,255,255,0.6); cursor: pointer; animation: bounce 1.8s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 10px; }
+        .avatar {
+            width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg,#ff9ff3,#54a0ff,#1dd1a1);
+            display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; letter-spacing: -0.5px; overflow: hidden;
+        }
+        .avatar-img { width: 100%; height: 100%; object-fit: cover; }
+        .page {
+            position: fixed; inset: 0; background: rgba(10,16,30,0.35);
+            backdrop-filter: blur(24px); z-index: 2200; display: none; padding: 20px;
+            overflow-y: auto;
+        }
+        .page.open { display: block; }
+        .page-card {
+            max-width: 680px; margin: 0 auto; background: var(--glass-strong); border: 1px solid var(--glass-border);
+            border-radius: 24px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 10px;
+        }
+        .profile-hero { display: flex; gap: 16px; align-items: center; }
+        .profile-avatar {
+            width: 76px; height: 76px; border-radius: 24px; background: linear-gradient(135deg,#ff9ff3,#54a0ff,#1dd1a1);
+            display: flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; font-weight: 800;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.18); overflow: hidden;
+        }
+        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,0.25); border: 1px solid var(--glass-border); font-size: 12px; }
+        .login-overlay {
+            position: fixed; inset: 0;
+            background: linear-gradient(145deg, rgba(135,206,235,0.8), rgba(84,160,255,0.75));
+            backdrop-filter: blur(18px); z-index: 3000;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .login-box {
+            width: 100%; max-width: 420px; background: rgba(255,255,255,0.9); border-radius: 24px; padding: 26px;
+            border: 1px solid rgba(255,255,255,0.4); box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+        }
+        .login-box h2 { margin-bottom: 10px; color: #1e3a5f; }
+        .login-box p { margin-bottom: 16px; opacity: 0.8; }
+        .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+        .admin-section { padding: 14px; border-radius: 16px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.35); }
+        .admin-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .admin-item { padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 6px; }
+        .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; background: rgba(0,0,0,0.08); display: inline-flex; gap: 6px; align-items: center; }
+        .chat-subheader {
+            width: 100%; padding: 10px 16px; display: flex; align-items: center; gap: 12px;
+            backdrop-filter: blur(12px); background: var(--glass);
+            border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border); color: var(--text-dark);
+        }
+        .chat-subheader .avatar { width: 48px; height: 48px; border-radius: 16px; }
+        .chat-subheader .title { font-weight: 700; }
+        .chat-subheader .subtitle { font-size: 12px; opacity: 0.8; }
+        .delete-bar {
+            position: fixed; top: 120px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 420px;
+            background: rgba(255,255,255,0.8); border: 1px solid var(--glass-border);
+            border-radius: 14px; padding: 10px 14px;
+            display: none; align-items: center; justify-content: space-between; gap: 10px;
+            z-index: 1200; backdrop-filter: blur(18px);
+        }
+        .delete-bar.open { display: flex; }
+        .blog-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+        .blog-card {
+            background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 16px;
+            padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 8px;
+        }
+        .blog-card img { width: 100%; max-height: 160px; object-fit: cover; border-radius: 12px; }
+        .blog-card h4 { margin: 0; }
+        .blog-card small { opacity: 0.7; }
+        .blog-detail-img { width: 100%; max-height: 260px; object-fit: cover; border-radius: 14px; margin-bottom: 12px; }
+        .widget-card { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 16px; padding: 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: center; }
+        .widget-icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.06); font-size: 20px; }
+        .chat-trash-btn {
+            position: absolute; inset-inline-start: 10px; top: 10px;
+            background: #ef4444; color: #fff; border: none; border-radius: 10px;
+            padding: 6px 10px; cursor: pointer; display: none; font-size: 13px;
+        }
+        .chat-item.show-trash .chat-trash-btn { display: inline-flex; }
+        @media (max-width: 480px) {
+            header { padding: 12px; }
+            .floating-nav { bottom: 20px; }
+            .input-bar { bottom: 96px; }
+            .page-card { padding: 18px; }
+            .delete-bar { top: 110px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Gate -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-box">
+            <h2>ورود به ChatAz</h2>
+            <p>برای ورود، ابتدا باید ثبت‌نام و توسط ادمین تایید شوید.</p>
+            <select id="loginRole">
+                <option value="user">ورود کاربر</option>
+                <option value="admin">ورود ادمین</option>
+            </select>
+            <input type="text" id="loginUsername" placeholder="نام کاربری (بدون @)" autocomplete="off">
+            <input type="password" id="loginPassword" placeholder="رمز عبور" autocomplete="off">
+            <button class="primary-btn" onclick="handleLogin()">ورود</button>
+            <button class="primary-btn" style="background:#10ac84;" onclick="openSignupModal()">ثبت‌نام</button>
+        </div>
+    </div>
+
+    <!-- Signup Modal -->
+    <div class="modal" id="signupModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('signupModal')">✕</span>
+            <h3>ثبت‌نام</h3>
+            <input type="text" id="suFirst" placeholder="نام">
+            <input type="text" id="suLast" placeholder="نام خانوادگی">
+            <input type="text" id="suUser" placeholder="نام کاربری (بدون @)">
+            <input type="password" id="suPass" placeholder="رمز عبور">
+            <input type="password" id="suPass2" placeholder="تکرار رمز عبور">
+            <button class="primary-btn" onclick="submitSignup()">ارسال درخواست ثبت‌نام</button>
+            <p style="opacity:0.7;font-size:13px;margin-top:6px;">پس از تایید ادمین، می‌توانید وارد شوید.</p>
+        </div>
+    </div>
+
+    <div class="side-menu" id="sideMenu">
+        <span onclick="toggleMenu()" style="cursor:pointer; font-size: 20px;">✕</span>
+        <h3 style="margin: 15px 0;">جستجو</h3>
+        <input type="text" class="search-box" placeholder="@آیدی را جستجو کنید..." id="searchInput" onkeypress="if(event.key==='Enter') searchAll(this.value)">
+        <h3 style="margin: 10px 0;">گفتگوها</h3>
+        <div id="chatList" style="flex-grow: 1; overflow-y: auto;"></div>
+        <button class="fab-inside-sidebar" onclick="openCreateSelection()">+</button>
+    </div>
+
+    <header>
+        <div class="btn-glass" id="themeBtn" onclick="toggleThemeHeader()" title="تغییر تم">🌙</div>
+        <div style="font-weight: bold; font-size: 1.1rem; flex: 1; text-align: center;">ChatAz</div>
+        <div class="btn-glass" onclick="toggleMenu()" title="فهرست">☰</div>
+        <div class="btn-glass" onclick="openWidgetsPage()" title="ابزارک‌ها">🧰</div>
+        <div class="btn-glass" id="adminBtn" onclick="openAdminPage()" title="پنل ادمین" style="display:none;">🛡️</div>
+    </header>
+
+    <div class="chat-subheader" id="chatSubheader">
+        <div class="avatar" id="chatSubAvatar">✨</div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+            <div class="title" id="chatSubTitle">فضای شخصی</div>
+            <div class="subtitle" id="chatSubSubtitle">@personal</div>
+        </div>
+    </div>
+
+    <!-- Delete bar for message selection -->
+    <div class="delete-bar" id="deleteBar">
+        <span>🗑️ حذف پیام انتخاب‌شده</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <button class="btn-glass" style="background:#ef4444;color:white;border:none;" onclick="confirmDeleteSelected()">حذف</button>
+            <button class="btn-glass" onclick="cancelSelection()">لغو</button>
+        </div>
+    </div>
+
+    <div class="chat-container" id="chatContainer"></div>
+
+    <div class="input-bar">
+        <button class="action-btn" title="استیکر" id="stickerBtn" onclick="toggleStickerTray()">😊</button>
+        <div style="position:relative;">
+            <button class="action-btn" title="پیوست / نظرسنجی" id="attachMainBtn" onclick="toggleAttachMenu()">➕</button>
+            <div class="attach-menu" id="attachMenu">
+                <button onclick="chooseFile()">📎 ارسال فایل / عکس / ویدیو</button>
+                <button onclick="openPollFromMenu()">📊 ساخت نظرسنجی</button>
+            </div>
+        </div>
+        <input type="text" id="msgInput" placeholder="پیام خود را بنویسید..." style="flex: 1; height: 50px; margin-bottom: 0; border-radius: 15px;">
+        <button id="sendBtn" onclick="sendMessage()" style="height: 50px; padding: 0 20px; background: var(--sky-blue); color: white; border: none; border-radius: 15px; cursor: pointer; font-weight: bold;">ارسال</button>
+    </div>
+    <input type="file" id="fileInput" style="display:none" accept="image/*,video/*,application/pdf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/zip" onchange="handleFileSend(event)">
+
+    <nav class="floating-nav">
+        <div class="nav-item" id="navBlog" onclick="openBlogPage()"><span>📰</span><small>بلاگ</small></div>
+        <div class="nav-item active" id="navChats"><span>💬</span><small>چت‌ها</small></div>
+        <div class="nav-item" id="navAccount" onclick="openAccountPage()"><span>👤</span><small>حساب</small></div>
+    </nav>
+
+    <!-- Account Page (Profile + Settings merged) -->
+    <div class="page" id="accountPage">
+        <div class="page-card">
+            <div class="page-header">
+                <div style="font-weight:700;">حساب کاربری</div>
+                <div class="btn-glass" onclick="closePage('accountPage')">✕</div>
+            </div>
+            <div class="profile-hero">
+                <div class="profile-avatar" id="profileAvatar">✨</div>
+                <div style="flex:1;">
+                    <div style="font-size:18px;font-weight:700;" id="profileNameDisplay">-</div>
+                    <div style="opacity:0.8;margin:4px 0;" id="profileIdDisplay">@-</div>
+                    <div class="tag" id="profileTag">🌟 حساب</div>
+                </div>
+            </div>
+            <div style="margin-top:20px;">
+                <label>نام</label>
+                <input type="text" id="pName" placeholder="نام">
+                <label>آیدی @</label>
+                <input type="text" id="pId" placeholder="آیدی @">
+                <label>بیوگرافی</label>
+                <textarea id="pBio" rows="3" placeholder="بیوگرافی..."></textarea>
+                <label>عکس پروفایل</label>
+                <input type="file" id="pAvatarFile" accept="image/*" onchange="handleProfilePhotoSelect(event)">
+                <button class="primary-btn" onclick="saveProfile()">ذخیره</button>
+            </div>
+            <hr style="margin:16px 0; border:1px solid var(--glass-border);">
+            <div>
+                <label style="display:flex;align-items:center;gap:10px;margin:10px 0;">
+                    <input type="checkbox" id="themeToggle" onchange="toggleTheme()"> حالت تیره
+                </label>
+                <label style="display:flex;align-items:center;gap:10px;margin:10px 0;">
+                    <input type="checkbox" id="presenceToggle" onchange="togglePresence()"> نمایش وضعیت آنلاین
+                </label>
+                <button class="primary-btn" onclick="requestVerification()" style="background: #4c6fff;">درخواست تیک آبی ✅</button>
+                <button class="primary-btn" onclick="logout()" style="background:#ef4444;">خروج از حساب 🚪</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blog Page -->
+    <div class="page" id="blogPage">
+        <div class="page-card">
+            <div class="page-header">
+                <div style="font-weight:700;">بلاگ</div>
+                <div class="btn-glass" onclick="closePage('blogPage')">✕</div>
+            </div>
+            <div class="blog-list" id="blogList"></div>
+        </div>
+    </div>
+
+    <!-- Blog Detail Modal -->
+    <div class="modal" id="blogDetailModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('blogDetailModal')">✕</span>
+            <img id="blogDetailImg" class="blog-detail-img" style="display:none;" alt="">
+            <h3 id="blogDetailTitle"></h3>
+            <p style="opacity:0.7; margin:6px 0;" id="blogDetailDate"></p>
+            <div id="blogDetailBody" style="white-space:pre-wrap; line-height:1.6;"></div>
+        </div>
+    </div>
+
+    <!-- Widgets Page -->
+    <div class="page" id="widgetsPage">
+        <div class="page-card">
+            <div class="page-header">
+                <div style="font-weight:700;">ابزارک‌ها</div>
+                <div class="btn-glass" onclick="closePage('widgetsPage')">✕</div>
+            </div>
+            <div class="widget-card">
+                <div class="widget-icon">🤖</div>
+                <div style="flex:1;">
+                    <div style="font-weight:700;">BotFather</div>
+                    <div style="font-size:13px;opacity:0.8;">ساخت و مدیریت بات‌ها مانند تلگرام</div>
+                </div>
+                <button class="btn-glass" onclick="alert('به‌زودی: راه‌اندازی بات فادر در ChatAz')">شروع</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Page -->
+    <div class="page" id="adminPage">
+        <div class="page-card">
+            <div class="page-header">
+                <div style="font-weight:700;">پنل ادمین</div>
+                <div class="btn-glass" onclick="closePage('adminPage')">✕</div>
+            </div>
+
+            <div class="admin-grid">
+                <div class="admin-section">
+                    <div style="font-weight:700; margin-bottom:8px;">درخواست‌های ثبت‌نام</div>
+                    <div class="admin-list" id="signupRequestsList"></div>
+                </div>
+
+                <div class="admin-section">
+                    <div style="font-weight:700; margin-bottom:8px;">درخواست‌های تیک آبی</div>
+                    <div class="admin-list" id="verifyRequestsList"></div>
+                </div>
+
+                <div class="admin-section">
+                    <div style="font-weight:700; margin-bottom:8px;">کاربران</div>
+                    <div class="admin-list" id="adminUsersList"></div>
+                </div>
+
+                <div class="admin-section">
+                    <div style="font-weight:700; margin-bottom:8px;">مدیریت بلاگ</div>
+                    <input type="text" id="blogTitleInput" placeholder="عنوان">
+                    <input type="text" id="blogSummaryInput" placeholder="خلاصه کوتاه">
+                    <textarea id="blogBodyInput" rows="3" placeholder="متن کامل"></textarea>
+                    <label>تصویر</label>
+                    <input type="file" id="blogImageInput" accept="image/*" onchange="handleBlogImageSelect(event)">
+                    <button class="primary-btn" onclick="createBlogPost()">انتشار پست 📰</button>
+                    <div class="admin-list" id="adminBlogList" style="margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create selection modal -->
+    <div class="modal" id="createSelectionModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('createSelectionModal')">✕</span>
+            <h3>چه چیزی می‌سازید؟</h3>
+            <button class="primary-btn" style="background: var(--group-color);" onclick="goToCreateForm('گروه')">ساخت گروه</button>
+            <button class="primary-btn" style="background: var(--channel-color);" onclick="goToCreateForm('کانال')">ساخت کانال</button>
+        </div>
+    </div>
+
+    <!-- Create form modal -->
+    <div class="modal" id="createFormModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('createFormModal')">✕</span>
+            <h3 id="createTitle">ساخت</h3>
+            <input type="text" id="socialName" placeholder="نام">
+            <input type="text" id="socialId" placeholder="آیدی @">
+            <textarea id="socialBio" placeholder="توضیحات"></textarea>
+            <label>عکس گروه/کانال</label>
+            <input type="file" id="socialPhotoFile" accept="image/*" onchange="handleSocialPhotoSelect(event)">
+            <button class="primary-btn" onclick="createSocialGroup()">ایجاد کردن</button>
+        </div>
+    </div>
+
+    <!-- Sticker modal -->
+    <div class="modal" id="stickerModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('stickerModal')">✕</span>
+            <h3>استیکرهای متحرک</h3>
+            <div class="sticker-tray" id="stickerTray"></div>
+        </div>
+    </div>
+
+    <!-- Poll modal -->
+    <div class="modal" id="pollModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('pollModal')">✕</span>
+            <h3>ساخت نظرسنجی</h3>
+            <input type="text" id="pollQuestion" placeholder="سوال">
+            <div id="pollOptions"></div>
+            <button class="primary-btn" onclick="addPollOption()">افزودن گزینه</button>
+            <button class="primary-btn" onclick="sendPoll()">ارسال نظرسنجی</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Firebase init ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDjCEzzBXcepBgCLlpWZSjha2HLrfEHqH8",
+            authDomain: "azmik-ec479.firebaseapp.com",
+            projectId: "azmik-ec479",
+            storageBucket: "azmik-ec479.firebasestorage.app",
+            messagingSenderId: "517154790800",
+            appId: "1:517154790800:web:9e427cbaea3c5a80c4a715",
+            databaseURL: "https://azmik-ec479-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const rtdb = firebase.database();
+
+        // --- State ---
+        let myProfile = null;
+        let showPresence = JSON.parse(localStorage.getItem('showPresence') || 'true');
+        let currentTheme = localStorage.getItem('theme') || 'light';
+        let currentChatId = 'personal';
+        let currentChatTitle = 'فضای شخصی';
+        let messagesUnsub = null;
+        let myProfileUnsub = null;
+        let verifyReqUnsub = null;
+        let usersListUnsub = null;
+        let signupReqUnsub = null;
+        let blogUnsub = null;
+        let userRole = 'user';
+        let socialsCache = {};
+        let usersCache = {};
+        let selectedSocialPhoto = null;
+        let selectedProfilePhoto = null;
+        let selectedMessageId = null;
+        let selectedMessageBubble = null;
+        let blogImageData = null;
+
+        // --- Theme ---
+        function applyTheme() {
+            document.documentElement.setAttribute('data-theme', currentTheme === 'dark' ? 'dark' : 'light');
+            const tgl = document.getElementById('themeToggle');
+            if (tgl) tgl.checked = currentTheme === 'dark';
+            const themeBtn = document.getElementById('themeBtn');
+            if (themeBtn) themeBtn.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+        }
+        function toggleTheme() {
+            currentTheme = document.getElementById('themeToggle').checked ? 'dark' : 'light';
+            localStorage.setItem('theme', currentTheme);
+            applyTheme();
+        }
+        function toggleThemeHeader() {
+            currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('theme', currentTheme);
+            applyTheme();
+            const tgl = document.getElementById('themeToggle');
+            if (tgl) tgl.checked = currentTheme === 'dark';
+        }
+        applyTheme();
+
+        // --- Presence ---
+        function setPresence() {
+            if (!myProfile || !myProfile.id) return;
+            const statusRef = rtdb.ref('/status/' + myProfile.id.replace('@', ''));
+            const userFirestoreRef = db.collection('users').doc(myProfile.id);
+            if (!showPresence) {
+                statusRef.set('hidden');
+                userFirestoreRef.set({ status: 'hidden' }, { merge: true });
+                return;
+            }
+            rtdb.ref('.info/connected').on('value', (snapshot) => {
+                if (snapshot.val() === false) return;
+                statusRef.onDisconnect().set('offline').then(() => {
+                    statusRef.set('online');
+                    userFirestoreRef.set({ status: 'online' }, { merge: true });
+                });
+            });
+        }
+        async function setOffline() {
+            if (!myProfile || !myProfile.id) return;
+            const statusRef = rtdb.ref('/status/' + myProfile.id.replace('@', ''));
+            const userFirestoreRef = db.collection('users').doc(myProfile.id);
+            await statusRef.set('offline');
+            await userFirestoreRef.set({ status: 'offline' }, { merge: true });
+        }
+        function togglePresence() {
+            showPresence = document.getElementById('presenceToggle').checked;
+            localStorage.setItem('showPresence', JSON.stringify(showPresence));
+            setPresence();
+            renderChatList(); // refresh dots
+        }
+
+        // --- UI toggles ---
+        function toggleMenu() { document.getElementById('sideMenu').classList.toggle('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+        function openSignupModal() { document.getElementById('signupModal').classList.add('open'); }
+        function closePage(id) { document.getElementById(id).classList.remove('open'); }
+        function openCreateSelection() { toggleMenu(); document.getElementById('createSelectionModal').classList.add('open'); }
+        function goToCreateForm(type) { closeModal('createSelectionModal'); document.getElementById('createFormModal').classList.add('open'); document.getElementById('createTitle').innerText = 'ساخت ' + type; }
+        function toggleStickerTray() { document.getElementById('stickerModal').classList.add('open'); }
+        function openPollModal() {
+            document.getElementById('pollModal').classList.add('open');
+            document.getElementById('pollQuestion').value = '';
+            document.getElementById('pollOptions').innerHTML = '';
+            addPollOption(); addPollOption();
+        }
+        function toggleAttachMenu() {
+            const menu = document.getElementById('attachMenu');
+            menu.classList.toggle('open');
+        }
+        function closeAttachMenu() {
+            const menu = document.getElementById('attachMenu');
+            menu.classList.remove('open');
+        }
+        function openPollFromMenu() { closeAttachMenu(); openPollModal(); }
+        function chooseFile() { closeAttachMenu(); document.getElementById('fileInput').click(); }
+        function openBlogPage() {
+            document.getElementById('blogPage').classList.add('open');
+            setNavActive('blog');
+        }
+        function openAccountPage() {
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            document.getElementById('accountPage').classList.add('open');
+            document.getElementById('pName').value = myProfile.name || '';
+            document.getElementById('pId').value = myProfile.id || '';
+            document.getElementById('pBio').value = myProfile.bio || '';
+            document.getElementById('profileNameDisplay').innerText = myProfile.name || '-';
+            document.getElementById('profileIdDisplay').innerText = myProfile.id || '@-';
+            const initials = (myProfile.name || '✨').slice(0,1);
+            if (myProfile.photoUrl) {
+                document.getElementById('profileAvatar').innerHTML = `<img src="${myProfile.photoUrl}" alt="avatar">`;
+            } else {
+                document.getElementById('profileAvatar').innerText = initials;
+            }
+            document.getElementById('presenceToggle').checked = showPresence;
+            document.getElementById('themeToggle').checked = currentTheme === 'dark';
+        }
+        function openWidgetsPage() { document.getElementById('widgetsPage').classList.add('open'); }
+
+        // --- Navigation active state ---
+        function setNavActive(which) {
+            document.getElementById('navBlog').classList.remove('active');
+            document.getElementById('navChats').classList.remove('active');
+            document.getElementById('navAccount').classList.remove('active');
+            if (which === 'blog') document.getElementById('navBlog').classList.add('active');
+            else if (which === 'account') document.getElementById('navAccount').classList.add('active');
+            else document.getElementById('navChats').classList.add('active');
+        }
+
+        // --- Role UI ---
+        function refreshRoleUI() {
+            const adminBtn = document.getElementById('adminBtn');
+            if (adminBtn) adminBtn.style.display = userRole === 'admin' ? 'inline-flex' : 'none';
+        }
+
+        // --- Signup ---
+        async function submitSignup() {
+            const first = document.getElementById('suFirst').value.trim();
+            const last = document.getElementById('suLast').value.trim();
+            const user = document.getElementById('suUser').value.trim();
+            const pass = document.getElementById('suPass').value.trim();
+            const pass2 = document.getElementById('suPass2').value.trim();
+            if (!first || !last || !user || !pass || !pass2) return alert('همه فیلدها را پر کنید.');
+            if (pass !== pass2) return alert('رمز و تکرار یکسان نیست.');
+            const username = user.startsWith('@') ? user : '@' + user;
+            const userDoc = await db.collection('users').doc(username).get();
+            if (userDoc.exists) return alert('این نام کاربری قبلاً ثبت شده است.');
+            await db.collection('signupRequests').doc(username).set({
+                username, first, last, password: pass, status: 'pending',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            alert('درخواست ثبت‌نام ارسال شد. پس از تایید ادمین می‌توانید وارد شوید.');
+            closeModal('signupModal');
+        }
+
+        // --- Login ---
+        async function handleLogin() {
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value.trim();
+            const roleWanted = document.getElementById('loginRole').value;
+            if (!u || !p) { alert('نام کاربری و رمز را وارد کنید.'); return; }
+            const id = u.startsWith('@') ? u : '@' + u;
+            const doc = await db.collection('users').doc(id).get();
+            if (!doc.exists) {
+                const req = await db.collection('signupRequests').doc(id).get();
+                if (req.exists && req.data().status === 'pending') {
+                    alert('حساب شما هنوز تایید نشده است.');
+                    return;
+                }
+                alert('حسابی با این نام کاربری یافت نشد. ابتدا ثبت‌نام کنید.');
+                return;
+            }
+            const data = doc.data();
+            if (data.password !== p) { alert('رمز عبور نادرست است.'); return; }
+            if (data.blocked) { alert('حساب شما مسدود شده است.'); return; }
+            if (roleWanted === 'admin' && data.role !== 'admin') {
+                alert('این حساب ادمین نیست.');
+                return;
+            }
+            if (roleWanted === 'user' && data.role === 'admin') {
+                // اجازه ورود ادمین به عنوان کاربر را می‌دهیم
+            }
+
+            userRole = data.role || 'user';
+            myProfile = {
+                name: data.name || (data.first || '') + ' ' + (data.last || ''),
+                id,
+                bio: data.bio || '',
+                verified: data.verified || false,
+                blocked: data.blocked || false,
+                restricted: data.restricted || false,
+                photoUrl: data.photoUrl || null
+            };
+            localStorage.setItem('userProfile', JSON.stringify(myProfile));
+            localStorage.setItem('userRole', userRole);
+
+            document.getElementById('profileNameDisplay').innerText = myProfile.name || '-';
+            document.getElementById('profileIdDisplay').innerText = myProfile.id || '@-';
+            document.getElementById('loginOverlay').style.display = 'none';
+            refreshRoleUI();
+            setPresence();
+            subscribeMyProfile(id);
+            await loadSocialsCache();
+            await loadUsersCache();
+            attachMessagesListener();
+            renderChatList(true);
+            renderChatHeader(currentChatId, currentChatTitle);
+            initAdminListeners();
+            subscribeBlog();
+            computeCanSend();
+        }
+
+        // Enter to submit (login & signup)
+        ['loginUsername','loginPassword','loginRole'].forEach(id => {
+            const el = document.getElementById(id);
+            el && el.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleLogin(); });
+        });
+        ['suFirst','suLast','suUser','suPass','suPass2'].forEach(id => {
+            const el = document.getElementById(id);
+            el && el.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitSignup(); });
+        });
+
+        // --- Logout ---
+        async function logout() {
+            await setOffline();
+            myProfile = null;
+            userRole = 'user';
+            if (messagesUnsub) messagesUnsub();
+            if (myProfileUnsub) myProfileUnsub();
+            if (verifyReqUnsub) verifyReqUnsub();
+            if (usersListUnsub) usersListUnsub();
+            if (signupReqUnsub) signupReqUnsub();
+            if (blogUnsub) blogUnsub();
+            document.getElementById('chatContainer').innerHTML = '';
+            document.getElementById('loginOverlay').style.display = 'flex';
+            document.getElementById('adminBtn').style.display = 'none';
+            setNavActive('chats');
+        }
+
+        // --- Profile sync ---
+        function subscribeMyProfile(id) {
+            if (myProfileUnsub) myProfileUnsub();
+            myProfileUnsub = db.collection('users').doc(id).onSnapshot((doc) => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    myProfile = {
+                        ...myProfile,
+                        name: data.name || myProfile.name,
+                        id: data.username || myProfile.id,
+                        bio: data.bio || myProfile.bio,
+                        verified: data.verified || false,
+                        blocked: data.blocked || false,
+                        restricted: data.restricted || false,
+                        photoUrl: data.photoUrl || null
+                    };
+                    localStorage.setItem('userProfile', JSON.stringify(myProfile));
+                    document.getElementById('profileNameDisplay').innerText = myProfile.name;
+                    document.getElementById('profileIdDisplay').innerText = myProfile.id;
+                    const initials = (myProfile.name || '✨').slice(0,1);
+                    if (myProfile.photoUrl) {
+                        document.getElementById('profileAvatar').innerHTML = `<img src="${myProfile.photoUrl}" alt="avatar">`;
+                    } else {
+                        document.getElementById('profileAvatar').innerText = initials;
+                    }
+                    renderChatHeader(currentChatId, currentChatTitle);
+                    computeCanSend();
+                }
+            });
+        }
+
+        // --- Profile save ---
+        function handleProfilePhotoSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => { selectedProfilePhoto = evt.target.result; };
+            reader.readAsDataURL(file);
+        }
+        async function saveProfile() {
+            const name = document.getElementById('pName').value.trim();
+            const id = document.getElementById('pId').value.trim();
+            const bio = document.getElementById('pBio').value.trim();
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            if (name && id.startsWith('@')) {
+                const oldId = myProfile.id;
+                myProfile = { ...myProfile, name, id, bio };
+                if (selectedProfilePhoto) myProfile.photoUrl = selectedProfilePhoto;
+                localStorage.setItem('userProfile', JSON.stringify(myProfile));
+                const oldDoc = await db.collection('users').doc(oldId).get();
+                const oldPassword = oldDoc.exists ? (oldDoc.data()?.password || '') : '';
+                await db.collection('users').doc(id).set({
+                    name,
+                    username: id,
+                    bio,
+                    status: showPresence ? 'online' : 'hidden',
+                    verified: myProfile.verified || false,
+                    blocked: myProfile.blocked || false,
+                    restricted: myProfile.restricted || false,
+                    role: userRole,
+                    photoUrl: myProfile.photoUrl || null,
+                    password: oldPassword
+                }, { merge: true });
+                setPresence();
+                document.getElementById('profileNameDisplay').innerText = name;
+                document.getElementById('profileIdDisplay').innerText = id;
+                const initials = (name || '✨').slice(0,1);
+                if (myProfile.photoUrl) {
+                    document.getElementById('profileAvatar').innerHTML = `<img src="${myProfile.photoUrl}" alt="avatar">`;
+                } else {
+                    document.getElementById('profileAvatar').innerText = initials;
+                }
+                renderChatHeader(currentChatId, currentChatTitle);
+                computeCanSend();
+                closePage('accountPage');
+            } else {
+                alert('نام و آیدی معتبر (@) وارد کنید.');
+            }
+        }
+
+        // --- Verification request ---
+        async function requestVerification() {
+            if (!myProfile || !myProfile.id) { alert('ابتدا وارد شوید.'); return; }
+            await db.collection('verificationRequests').doc(myProfile.id).set({
+                userId: myProfile.id,
+                name: myProfile.name,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                status: 'pending'
+            });
+            alert('درخواست تیک آبی ثبت شد و به پنل ادمین ارسال گردید.');
+        }
+
+        // --- Social photo handler ---
+        function handleSocialPhotoSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => { selectedSocialPhoto = evt.target.result; };
+            reader.readAsDataURL(file);
+        }
+
+        // --- Create group/channel ---
+        async function createSocialGroup() {
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            const name = document.getElementById('socialName').value.trim();
+            const id = document.getElementById('socialId').value.trim();
+            const type = document.getElementById('createTitle').innerText.includes('گروه') ? 'گروه' : 'کانال';
+            const bio = document.getElementById('socialBio').value.trim();
+            if (name && id.startsWith('@')) {
+                await db.collection('socials').doc(id).set({
+                    name,
+                    username: id,
+                    type,
+                    bio,
+                    ownerId: myProfile.id,
+                    photoUrl: selectedSocialPhoto || null
+                });
+                socialsCache[id] = { name, username: id, type, bio, ownerId: myProfile.id, photoUrl: selectedSocialPhoto || null };
+                closeModal('createFormModal');
+                addChatItemToUI(name, id, type, 'none', false, false, selectedSocialPhoto || null, true);
+                selectedSocialPhoto = null;
+            } else {
+                alert('نام و آیدی معتبر (@) وارد کنید.');
+            }
+        }
+
+        // --- Search ---
+        async function searchAll(query) {
+            const list = document.getElementById('chatList'); list.innerHTML = "";
+            addPinnedPersonal();
+            if (!query) return;
+            const q = query.trim();
+            let found = 0;
+            // users
+            const uQ = await db.collection('users')
+                .where('username', '>=', q.startsWith('@') ? q : '@'+q)
+                .where('username', '<=', (q.startsWith('@') ? q : '@'+q) + '\uf8ff')
+                .limit(20)
+                .get();
+            uQ.forEach(d => {
+                const data = d.data();
+                usersCache[data.username] = data;
+                addChatItemToUI(data.name, data.username, 'کاربر', data.status || 'offline', data.verified, false, false, data.photoUrl || null, false);
+                found++;
+            });
+            // socials
+            const sQ = await db.collection('socials')
+                .where('username', '>=', q.startsWith('@') ? q : '@'+q)
+                .where('username', '<=', (q.startsWith('@') ? q : '@'+q) + '\uf8ff')
+                .limit(20)
+                .get();
+            sQ.forEach(d => {
+                const data = d.data();
+                socialsCache[data.username] = data;
+                addChatItemToUI(data.name, data.username, data.type, 'none', false, false, data.photoUrl || null, false);
+                found++;
+            });
+            if (found === 0) {
+                const msg = document.createElement('div');
+                msg.style.padding = '12px';
+                msg.style.textAlign = 'center';
+                msg.style.opacity = '0.8';
+                msg.textContent = 'چیزی پیدا نشد';
+                list.appendChild(msg);
+            }
+        }
+
+        function renderFancyBadge(type) {
+            const icon = type === 'کاربر' ? '👤' : (type === 'گروه' ? '👥' : '📣');
+            return `<span class="fancy-badge">${icon} ${type}</span>`;
+        }
+
+        function addChatItemToUI(name, id, type, status, verified, pinned=false, photoUrl=null, newlyCreated=false) {
+            const label = type === 'کاربر' ? 'label-user' : (type === 'گروه' ? 'label-group' : 'label-channel');
+            const statusColor = status === 'online' ? 'var(--online-color)' : 'var(--offline-color)';
+            const showDot = type === 'کاربر' && status !== 'hidden' && showPresence ? 'block' : 'none';
+            const tick = verified ? '<span style="color:#1e90ff;font-size:14px;">✔︎</span>' : '';
+            const item = document.createElement('div');
+            item.className = 'chat-item';
+            if (pinned) {
+                const pin = document.createElement('div');
+                pin.className = 'pin-dot';
+                pin.textContent = '📌';
+                item.appendChild(pin);
+            }
+            const avatarHtml = photoUrl ? `<img class="avatar-img" src="${photoUrl}" alt="avatar">` : (name||'').slice(0,1) || '☺';
+            item.innerHTML += `
+                <div class="avatar">${avatarHtml}</div>
+                <div class="status-dot" style="background:${statusColor}; display:${showDot}"></div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:2px;">
+                    <div style="display:flex;align-items:center;gap:6px;"><b>${name}</b>${tick}</div>
+                    <small>${id}</small>
+                    ${renderFancyBadge(type)}
+                </div>
+                <span class="type-label ${label}">${type}</span>
+                <button class="chat-trash-btn" onclick="event.stopPropagation(); confirmDeleteChat('${id}')">🗑️</button>
+            `;
+            item.onclick = () => { setCurrentChat(id === 'personal' ? 'personal' : id, name); toggleMenu(); };
+            if (newlyCreated) {
+                item.style.outline = '2px solid var(--sky-blue)';
+            }
+            // Long press to show trash
+            let pressTimer;
+            const startPress = () => {
+                pressTimer = setTimeout(() => {
+                    item.classList.add('show-trash');
+                }, 650);
+            };
+            const cancelPress = () => { clearTimeout(pressTimer); };
+            item.addEventListener('mousedown', startPress);
+            item.addEventListener('touchstart', startPress);
+            item.addEventListener('mouseup', cancelPress);
+            item.addEventListener('mouseleave', cancelPress);
+            item.addEventListener('touchend', cancelPress);
+            document.getElementById('chatList').appendChild(item);
+        }
+
+        function confirmDeleteChat(chatId) {
+            if (!myProfile) return;
+            if (chatId === 'personal') {
+                if (!confirm('پاک کردن همه پیام‌های فضای شخصی؟')) return;
+            } else {
+                if (!confirm('این گفت‌وگو برای همه پاک می‌شود. ادامه می‌دهید؟')) return;
+            }
+            deleteChat(chatId);
+        }
+
+        async function deleteChat(chatId) {
+            const snap = await db.collection('messages').where('chatId','==',chatId).get();
+            const batchSize = snap.size;
+            if (batchSize === 0) return;
+            const batch = db.batch();
+            snap.docs.forEach((d, idx) => {
+                batch.delete(d.ref);
+                if ((idx+1) % 400 === 0) { batch.commit(); }
+            });
+            await batch.commit();
+            if (currentChatId === chatId) {
+                currentChatId = 'personal';
+                currentChatTitle = 'فضای شخصی';
+                renderChatHeader(currentChatId, currentChatTitle);
+                attachMessagesListener();
+            }
+            renderChatList(true);
+        }
+
+        function setCurrentChat(chatId, chatName) {
+            currentChatId = chatId;
+            currentChatTitle = chatName;
+            document.getElementById('chatSubTitle').innerText = chatName;
+            document.getElementById('chatSubSubtitle').innerText = chatId === 'personal' ? '@personal' : chatId;
+            renderChatHeader(chatId, chatName);
+            computeCanSend();
+            attachMessagesListener();
+            setNavActive('chats');
+        }
+
+        // --- Sticker data ---
+        const stickers = ['😀','😎','😍','🤩','😜','🤖','👾','🐱','🐶','🐼','🦄','🌈','🔥','❄️','⭐','🍉','🍕','⚡','🎉','💎'];
+        function buildStickers() {
+            const tray = document.getElementById('stickerTray');
+            tray.innerHTML = '';
+            stickers.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'sticker';
+                div.textContent = s;
+                div.onclick = () => sendSticker(s);
+                tray.appendChild(div);
+            });
+        }
+        buildStickers();
+
+        // --- Permissions ---
+        function computeCanSend() {
+            let canSend = true;
+            const social = socialsCache[currentChatId];
+            if (social && social.type === 'کانال') {
+                canSend = (social.ownerId === (myProfile?.id || '')) || userRole === 'admin';
+            }
+            const msgInput = document.getElementById('msgInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const stickerBtn = document.getElementById('stickerBtn');
+            const attachBtn = document.getElementById('attachMainBtn');
+            [msgInput, sendBtn, stickerBtn, attachBtn].forEach(el => {
+                if (!el) return;
+                el.disabled = !canSend;
+                el.style.opacity = canSend ? '1' : '0.5';
+                el.style.cursor = canSend ? 'pointer' : 'not-allowed';
+            });
+            return canSend;
+        }
+
+        // --- Messages ---
+        async function sendMessage() {
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            if (!computeCanSend()) { alert('در این چت مجاز به ارسال پیام نیستید.'); return; }
+            if (myProfile.blocked) { alert('حساب شما مسدود شده است.'); return; }
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if (!text) return;
+            await db.collection('messages').add({
+                chatId: currentChatId,
+                type: 'text',
+                text,
+                senderId: myProfile.id,
+                senderName: myProfile.name,
+                verifiedSender: !!myProfile.verified,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            input.value = "";
+        }
+        async function sendSticker(emoji) {
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            if (!computeCanSend()) { alert('در این چت مجاز به ارسال پیام نیستید.'); return; }
+            if (myProfile.blocked) { alert('حساب شما مسدود شده است.'); return; }
+            if (myProfile.restricted) { alert('شما محدود شده‌اید و فقط می‌توانید پیام متنی ارسال کنید.'); return; }
+            await db.collection('messages').add({
+                chatId: currentChatId,
+                type: 'sticker',
+                sticker: emoji,
+                senderId: myProfile.id,
+                senderName: myProfile.name,
+                verifiedSender: !!myProfile.verified,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            closeModal('stickerModal');
+        }
+        function handleFileSend(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            if (!computeCanSend()) { alert('در این چت مجاز به ارسال پیام نیستید.'); return; }
+            if (myProfile.blocked) { alert('حساب شما مسدود شده است.'); return; }
+            if (myProfile.restricted) { alert('شما محدود شده‌اید و فقط می‌توانید پیام متنی ارسال کنید.'); return; }
+            if (file.size > 500 * 1024) { alert('حجم فایل باید کمتر از 500 کیلوبایت باشد.'); return; }
+            const reader = new FileReader();
+            reader.onload = async (evt) => {
+                const dataUrl = evt.target.result;
+                const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'file';
+                await db.collection('messages').add({
+                    chatId: currentChatId,
+                    type: kind,
+                    fileName: file.name,
+                    mime: file.type,
+                    dataUrl,
+                    senderId: myProfile.id,
+                    senderName: myProfile.name,
+                    verifiedSender: !!myProfile.verified,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+        async function sendPoll() {
+            if (!myProfile) { alert('ابتدا وارد شوید.'); return; }
+            if (!computeCanSend()) { alert('در این چت مجاز به ارسال پیام نیستید.'); return; }
+            if (myProfile.blocked) { alert('حساب شما مسدود شده است.'); return; }
+            if (myProfile.restricted) { alert('شما محدود شده‌اید و فقط می‌توانید پیام متنی ارسال کنید.'); return; }
+            const question = document.getElementById('pollQuestion').value.trim();
+            const optionInputs = Array.from(document.getElementById('pollOptions').querySelectorAll('input'));
+            const options = optionInputs.map(i => i.value.trim()).filter(Boolean);
+            if (!question || options.length < 2) { alert('حداقل دو گزینه لازم است.'); return; }
+            await db.collection('messages').add({
+                chatId: currentChatId,
+                type: 'poll',
+                question,
+                options: options.map(o => ({ text: o, votes: 0 })),
+                voters: [],
+                senderId: myProfile.id,
+                senderName: myProfile.name,
+                verifiedSender: !!myProfile.verified,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            closeModal('pollModal');
+        }
+        async function votePoll(messageId, optionIndex) {
+            if (!myProfile) return;
+            const ref = db.collection('messages').doc(messageId);
+            await db.runTransaction(async (tx) => {
+                const doc = await tx.get(ref);
+                if (!doc.exists) return;
+                const data = doc.data();
+                const voters = data.voters || [];
+                if (voters.includes(myProfile.id)) return;
+                const options = data.options || [];
+                if (!options[optionIndex]) return;
+                options[optionIndex].votes += 1;
+                voters.push(myProfile.id);
+                tx.update(ref, { options, voters });
+            });
+        }
+
+        // --- Delete message ---
+        async function deleteMessage(messageId) {
+            await db.collection('messages').doc(messageId).delete();
+        }
+
+        // Selection helpers
+        function cancelSelection() {
+            selectedMessageId = null;
+            if (selectedMessageBubble) selectedMessageBubble.classList.remove('highlight');
+            selectedMessageBubble = null;
+            document.getElementById('deleteBar').classList.remove('open');
+        }
+        function confirmDeleteSelected() {
+            if (!selectedMessageId) { cancelSelection(); return; }
+            deleteMessage(selectedMessageId);
+            cancelSelection();
+        }
+
+        // --- Render messages ---
+        function renderMessage(doc) {
+            const m = doc.data();
+            if (m.chatId && m.chatId !== currentChatId) return null;
+            const div = document.createElement('div');
+            const isMe = myProfile && m.senderId === myProfile.id;
+            div.className = isMe ? 'bubble sent' : 'bubble received';
+            const time = m.createdAt?.toDate ? m.createdAt.toDate().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '';
+            let body = '';
+            if (m.type === 'text') {
+                body = `<div class="content">${escapeHTML(m.text || '')}</div>`;
+            } else if (m.type === 'sticker') {
+                body = `<div class="content" style="font-size:40px;">${m.sticker}</div>`;
+            } else if (m.type === 'image') {
+                body = `<div class="content"><img src="${m.dataUrl}" alt="${m.fileName}"></div><div style="font-size:12px;opacity:0.8;">${m.fileName}</div>`;
+            } else if (m.type === 'video') {
+                body = `<div class="content"><video controls src="${m.dataUrl}"></video></div><div style="font-size:12px;opacity:0.8;">${m.fileName}</div>`;
+            } else if (m.type === 'file') {
+                body = `<div class="content"><a href="${m.dataUrl}" download="${m.fileName}" style="color:inherit;text-decoration:underline;">📎 ${m.fileName}</a></div>`;
+            } else if (m.type === 'poll') {
+                const opts = (m.options || []).map((o, idx) => `
+                    <div class="poll-option" onclick="votePoll('${doc.id}', ${idx})">
+                        <span>${escapeHTML(o.text)}</span>
+                        <span class="votes">${o.votes} رای</span>
+                    </div>`).join('');
+                body = `<div class="content"><b>📊 ${escapeHTML(m.question || '')}</b>${opts}</div>`;
+            } else {
+                body = `<div class="content">پیام پشتیبانی نشده</div>`;
+            }
+            const tick = m.verifiedSender ? '<span class="tick">✔︎</span>' : '';
+            div.innerHTML = `
+                <div style="display:flex;align-items:center;gap:6px;font-weight:600;">${escapeHTML(m.senderName || '')} ${tick}</div>
+                ${body}
+                <div class="meta">
+                    <span>${time}</span>
+                </div>
+            `;
+            // Long press to select
+            let pressTimer;
+            const startPress = () => {
+                pressTimer = setTimeout(() => {
+                    if (selectedMessageBubble) selectedMessageBubble.classList.remove('highlight');
+                    selectedMessageId = doc.id;
+                    selectedMessageBubble = div;
+                    div.classList.add('highlight');
+                    document.getElementById('deleteBar').classList.add('open');
+                }, 650);
+            };
+            const cancelPress = () => { clearTimeout(pressTimer); };
+            div.addEventListener('mousedown', startPress);
+            div.addEventListener('touchstart', startPress);
+            div.addEventListener('mouseup', cancelPress);
+            div.addEventListener('mouseleave', cancelPress);
+            div.addEventListener('touchend', cancelPress);
+            return div;
+        }
+        function escapeHTML(str) {
+            return str ? str.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])) : '';
+        }
+        function attachMessagesListener() {
+            if (!myProfile) return;
+            if (messagesUnsub) messagesUnsub();
+            messagesUnsub = db.collection('messages').where('chatId','==',currentChatId).orderBy('createdAt', 'asc')
+                .onSnapshot(async snap => {
+                    const cont = document.getElementById('chatContainer'); cont.innerHTML = "";
+                    for (const doc of snap.docs) {
+                        const node = renderMessage(doc);
+                        if (node) cont.appendChild(node);
+                    }
+                    cont.scrollTop = cont.scrollHeight;
+                });
+        }
+
+        // --- Load chat list initial ---
+        function addPinnedPersonal() {
+            const list = document.getElementById('chatList');
+            const existing = list.querySelector('[data-pinned-personal]');
+            if (existing) existing.remove();
+            const item = document.createElement('div');
+            item.className = 'chat-item';
+            item.setAttribute('data-pinned-personal', '1');
+            const pin = document.createElement('div');
+            pin.className = 'pin-dot';
+            pin.textContent = '📌';
+            item.appendChild(pin);
+            item.innerHTML += `
+                <div class="avatar">✨</div>
+                <div class="status-dot" style="background:var(--online-color); display:${showPresence ? 'block':'none'}"></div>
+                <div style="flex:1;display:flex;flex-direction:column;gap:2px;">
+                    <div style="display:flex;align-items:center;gap:6px;"><b>فضای شخصی</b></div>
+                    <small>@personal</small>
+                    ${renderFancyBadge('کاربر')}
+                </div>
+                <span class="type-label label-user">شخصی</span>
+            `;
+            item.onclick = () => { setCurrentChat('personal', 'فضای شخصی'); toggleMenu(); };
+            list.appendChild(item);
+        }
+
+        async function renderChatList(skipRecent=false) {
+            const list = document.getElementById('chatList');
+            list.innerHTML = '';
+            addPinnedPersonal();
+            if (skipRecent) return;
+            const uQ = await db.collection('users').limit(10).get();
+            uQ.forEach(d => {
+                const data = d.data();
+                if (!data.username || data.username === (myProfile?.id||'')) return;
+                usersCache[data.username] = data;
+                addChatItemToUI(data.name, data.username, 'کاربر', data.status || 'offline', data.verified, false, false, data.photoUrl || null, false);
+            });
+            const sQ = await db.collection('socials').limit(10).get();
+            sQ.forEach(d => {
+                const data = d.data();
+                socialsCache[data.username] = data;
+                addChatItemToUI(data.name, data.username, data.type, 'none', false, false, data.photoUrl || null, false);
+            });
+        }
+
+        // --- Poll option add ---
+        function addPollOption() {
+            const wrap = document.getElementById('pollOptions');
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'گزینه ...';
+            input.style.marginBottom = '8px';
+            wrap.appendChild(input);
+        }
+
+        // --- Admin panel functions ---
+        function openAdminPage() {
+            if (userRole !== 'admin') { alert('دسترسی فقط برای ادمین.'); return; }
+            document.getElementById('adminPage').classList.add('open');
+            initAdminListeners();
+        }
+        function initAdminListeners() {
+            if (userRole !== 'admin') return;
+            // Signup requests
+            if (signupReqUnsub) signupReqUnsub();
+            signupReqUnsub = db.collection('signupRequests').orderBy('createdAt','desc').onSnapshot(snap => {
+                const box = document.getElementById('signupRequestsList');
+                if (!box) return;
+                box.innerHTML = '';
+                snap.forEach(d => {
+                    const data = d.data();
+                    const st = data.status || 'pending';
+                    const item = document.createElement('div');
+                    item.className = 'admin-item';
+                    item.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <b>${data.first || ''} ${data.last || ''}</b> <small>${data.username || ''}</small>
+                        </div>
+                        <div class="pill">وضعیت: ${st}</div>
+                        <div class="admin-actions">
+                            <button class="btn-glass" onclick="approveSignup('${data.username}')">پذیرفتن</button>
+                            <button class="btn-glass" onclick="rejectSignup('${data.username}')">رد</button>
+                        </div>
+                    `;
+                    box.appendChild(item);
+                });
+            });
+            // Verification requests
+            if (verifyReqUnsub) verifyReqUnsub();
+            verifyReqUnsub = db.collection('verificationRequests').orderBy('createdAt','desc').onSnapshot(snap => {
+                const box = document.getElementById('verifyRequestsList');
+                if (!box) return;
+                box.innerHTML = '';
+                snap.forEach(d => {
+                    const data = d.data();
+                    const st = data.status || 'pending';
+                    const item = document.createElement('div');
+                    item.className = 'admin-item';
+                    item.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:6px;"><b>${data.name || ''}</b> <small>${data.userId || ''}</small></div>
+                        <div class="pill">وضعیت: ${st}</div>
+                        <div class="admin-actions">
+                            <button class="btn-glass" onclick="approveVerify('${data.userId}')">پذیرفتن</button>
+                            <button class="btn-glass" onclick="rejectVerify('${data.userId}')">رد</button>
+                        </div>
+                    `;
+                    box.appendChild(item);
+                });
+            });
+            // Users list
+            if (usersListUnsub) usersListUnsub();
+            usersListUnsub = db.collection('users').orderBy('name').limit(100).onSnapshot(snap => {
+                const box = document.getElementById('adminUsersList');
+                if (!box) return;
+                box.innerHTML = '';
+                snap.forEach(d => {
+                    const data = d.data();
+                    usersCache[data.username] = data;
+                    const blocked = data.blocked ? 'مسدود' : 'فعال';
+                    const restricted = data.restricted ? 'محدود' : 'آزاد';
+                    const verified = data.verified ? '✔︎' : '✕';
+                    const item = document.createElement('div');
+                    item.className = 'admin-item';
+                    item.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <b>${data.name || ''}</b> <small>${data.username || ''}</small>
+                            <span class="pill">تیک: ${verified}</span>
+                            <span class="pill">وضعیت: ${blocked}</span>
+                            <span class="pill">محدودیت: ${restricted}</span>
+                        </div>
+                        <div class="admin-actions">
+                            <button class="btn-glass" onclick="toggleBlockUser('${data.username}', ${!(data.blocked||false)})">${data.blocked ? 'رفع مسدود' : 'مسدود'}</button>
+                            <button class="btn-glass" onclick="toggleRestrictUser('${data.username}', ${!(data.restricted||false)})">${data.restricted ? 'رفع محدودیت' : 'محدود'}</button>
+                            <button class="btn-glass" onclick="grantBadge('${data.username}')">اعطای تیک آبی</button>
+                        </div>
+                    `;
+                    box.appendChild(item);
+                });
+            });
+        }
+        async function approveSignup(username) {
+            const reqDoc = await db.collection('signupRequests').doc(username).get();
+            if (!reqDoc.exists) return;
+            const data = reqDoc.data();
+            await db.collection('users').doc(username).set({
+                username,
+                name: (data.first || '') + ' ' + (data.last || ''),
+                first: data.first || '',
+                last: data.last || '',
+                bio: '',
+                status: 'offline',
+                verified: false,
+                role: 'user',
+                blocked: false,
+                restricted: false,
+                photoUrl: null,
+                password: data.password
+            });
+            await db.collection('signupRequests').doc(username).set({ status: 'approved' }, { merge: true });
+            alert('حساب ساخته شد.');
+        }
+        async function rejectSignup(username) {
+            await db.collection('signupRequests').doc(username).set({ status: 'rejected' }, { merge: true });
+            alert('درخواست رد شد.');
+        }
+        async function approveVerify(userId) {
+            await db.collection('verificationRequests').doc(userId).set({ status: 'approved' }, { merge: true });
+            await db.collection('users').doc(userId).set({ verified: true }, { merge: true });
+            alert('تیک آبی اعطا شد.');
+        }
+        async function rejectVerify(userId) {
+            await db.collection('verificationRequests').doc(userId).set({ status: 'rejected' }, { merge: true });
+            alert('درخواست رد شد.');
+        }
+        async function grantBadge(userId) {
+            await db.collection('users').doc(userId).set({ verified: true }, { merge: true });
+            alert('تیک آبی اعمال شد.');
+        }
+        async function toggleBlockUser(userId, toState) {
+            await db.collection('users').doc(userId).set({ blocked: toState }, { merge: true });
+            alert(toState ? 'کاربر مسدود شد.' : 'کاربر رفع مسدود شد.');
+        }
+        async function toggleRestrictUser(userId, toState) {
+            await db.collection('users').doc(userId).set({ restricted: toState }, { merge: true });
+            alert(toState ? 'کاربر محدود شد.' : 'محدودیت برداشته شد.');
+        }
+
+        // --- Blog ---
+        function handleBlogImageSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => { blogImageData = evt.target.result; };
+            reader.readAsDataURL(file);
+        }
+        async function createBlogPost() {
+            if (userRole !== 'admin') { alert('فقط ادمین'); return; }
+            const title = document.getElementById('blogTitleInput').value.trim();
+            const summary = document.getElementById('blogSummaryInput').value.trim();
+            const body = document.getElementById('blogBodyInput').value.trim();
+            if (!title || !summary || !body) return alert('همه فیلدها الزامی است.');
+            await db.collection('blogPosts').add({
+                title, summary, body,
+                image: blogImageData || null,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            alert('پست منتشر شد.');
+            document.getElementById('blogTitleInput').value = '';
+            document.getElementById('blogSummaryInput').value = '';
+            document.getElementById('blogBodyInput').value = '';
+            blogImageData = null;
+        }
+        function subscribeBlog() {
+            if (blogUnsub) blogUnsub();
+            blogUnsub = db.collection('blogPosts').orderBy('createdAt','desc').onSnapshot(snap => {
+                const list = document.getElementById('blogList');
+                const adminList = document.getElementById('adminBlogList');
+                if (list) list.innerHTML = '';
+                if (adminList) adminList.innerHTML = '';
+                snap.forEach(d => {
+                    const data = d.data();
+                    const card = document.createElement('div');
+                    card.className = 'blog-card';
+                    if (data.image) card.innerHTML += `<img src="${data.image}" alt="${data.title}">`;
+                    card.innerHTML += `
+                        <h4>${data.title || ''}</h4>
+                        <small>${data.summary || ''}</small>
+                    `;
+                    card.onclick = () => openBlogDetail(data);
+                    list?.appendChild(card);
+
+                    if (adminList) {
+                        const ad = document.createElement('div');
+                        ad.className = 'admin-item';
+                        ad.innerHTML = `
+                            <div><b>${data.title || ''}</b></div>
+                            <div class="pill">${data.summary || ''}</div>
+                            <div class="admin-actions">
+                                <button class="btn-glass" onclick="deleteBlogPost('${d.id}')">حذف</button>
+                            </div>
+                        `;
+                        adminList.appendChild(ad);
+                    }
+                });
+            });
+        }
+        function openBlogDetail(data) {
+            document.getElementById('blogDetailTitle').innerText = data.title || '';
+            document.getElementById('blogDetailDate').innerText = data.createdAt?.toDate ? data.createdAt.toDate().toLocaleDateString('fa-IR') : '';
+            document.getElementById('blogDetailBody').innerText = data.body || '';
+            const img = document.getElementById('blogDetailImg');
+            if (data.image) { img.src = data.image; img.style.display = 'block'; }
+            else { img.style.display = 'none'; }
+            document.getElementById('blogDetailModal').classList.add('open');
+        }
+        async function deleteBlogPost(id) {
+            if (userRole !== 'admin') return;
+            if (!confirm('حذف پست؟')) return;
+            await db.collection('blogPosts').doc(id).delete();
+        }
+
+        // --- Chat header ---
+        function renderChatHeader(chatId, chatName) {
+            const titleEl = document.getElementById('chatSubTitle');
+            const subEl = document.getElementById('chatSubSubtitle');
+            const avatarEl = document.getElementById('chatSubAvatar');
+            titleEl.innerText = chatName || '';
+            subEl.innerText = chatId === 'personal' ? '@personal' : chatId;
+            let photo = null;
+            if (chatId === 'personal') {
+                photo = myProfile?.photoUrl;
+                avatarEl.style.borderRadius = '16px';
+                avatarEl.innerHTML = photo ? `<img class="avatar-img" src="${photo}" alt="avatar">` : '✨';
+            } else if (socialsCache[chatId]) {
+                photo = socialsCache[chatId].photoUrl || null;
+                avatarEl.style.borderRadius = '16px';
+                avatarEl.innerHTML = photo ? `<img class="avatar-img" src="${photo}" alt="avatar">` : (chatName||'')[0] || '👥';
+            } else if (usersCache[chatId]) {
+                photo = usersCache[chatId].photoUrl || null;
+                avatarEl.style.borderRadius = '50%';
+                avatarEl.innerHTML = photo ? `<img class="avatar-img" src="${photo}" alt="avatar">` : (chatName||'')[0] || '👤';
+            } else {
+                avatarEl.innerText = (chatName||'')[0] || '🙂';
+            }
+        }
+
+        // --- Data caches ---
+        async function loadSocialsCache() {
+            const snap = await db.collection('socials').get();
+            snap.forEach(d => { socialsCache[d.id] = d.data(); });
+        }
+        async function loadUsersCache() {
+            const snap = await db.collection('users').get();
+            snap.forEach(d => { usersCache[d.id] = d.data(); });
+        }
+
+        // --- Initialize UI state ---
+        document.getElementById('chatSubTitle').innerText = currentChatTitle;
+        document.getElementById('chatSubSubtitle').innerText = '@personal';
+        refreshRoleUI();
+        renderChatList();
+
+        // Close attach menu on outside click
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('attachMenu');
+            const btn = document.getElementById('attachMainBtn');
+            if (!menu || !btn) return;
+            if (!menu.contains(e.target) && !btn.contains(e.target)) {
+                closeAttachMenu();
+            }
+        });
+
+        // --- Utility: prevent context menu on long press for mobile friendliness
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        // --- Ensure default admin account exists ---
+        async function ensureDefaultAdmin() {
+            const adminId = '@ChatAz';
+            const doc = await db.collection('users').doc(adminId).get();
+            if (!doc.exists) {
+                await db.collection('users').doc(adminId).set({
+                    username: adminId,
+                    name: 'ChatAz',
+                    bio: 'ادمین پیش‌فرض',
+                    status: 'offline',
+                    verified: true,
+                    role: 'admin',
+                    blocked: false,
+                    restricted: false,
+                    photoUrl: null,
+                    password: '1389'
+                });
+            }
+        }
+        ensureDefaultAdmin();
+    </script>
+</body>
+</html>
